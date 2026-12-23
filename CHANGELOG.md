@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/fridthjof-labs/tidebot/compare/v0.6.1...v0.7.0) (2026-12-23)
+
+
+### Features
+
+* label issues and pull requests with a triage plugin ([#126](https://github.com/fridthjof-labs/tidebot/issues/126)) ([ecf3407](https://github.com/fridthjof-labs/tidebot/commit/ecf340749c308196b831a13990132e55c67ba10f))
+
 ## [0.6.1](https://github.com/fridthjof-labs/tidebot/compare/v0.6.0...v0.6.1) (2026-11-25)
 
 
