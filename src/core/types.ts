@@ -111,6 +111,31 @@ export type TideDecision = {
 
 export type AreaRule = { prefix: string; label: string }
 
+/** Conventional-commit title prefixes that imply one `type/*` label. */
+export type TriageTitleRule = {
+  prefixes: string[]
+  label: string
+}
+
+/**
+ * Event fields triage needs to skip work that cannot change a label: a
+ * body-only edit must not re-read the title, and a title-only edit must not
+ * fetch linked issues.
+ */
+export type TriageEvent = {
+  action?: string
+  changes?: object
+}
+
+export type IssueSnapshot = {
+  number: number
+  title: string | null
+  body: string | null
+  labels: Array<{ name?: string | null }>
+  /** True when GitHub's issues API returned a pull request, not an issue. */
+  isPullRequest: boolean
+}
+
 /**
  * One declarative auto-approval rule. Replaces the hard-coded docs-only and
  * content-snapshot rules: a rule matches when every configured facet matches,
@@ -151,6 +176,7 @@ export type BotConfig = {
     plan: boolean
     pipeline: boolean
     intake: boolean
+    triage: boolean
   }
   size: {
     thresholds: { xs: number; s: number; m: number; l: number }
@@ -238,6 +264,25 @@ export type BotConfig = {
   intake: {
     bugLabels: string[]
     featureLabels: string[]
+  }
+  triage: {
+    /**
+     * Infer `type/*` from the title, fall back to legacy labels, and add the
+     * triage status label on newly opened issues.
+     */
+    titleLabeling: boolean
+    /** Copy configured prefixes, and a missing type label, from linked issues. */
+    linkedIssues: boolean
+    typePrefix: string
+    statusPrefix: string
+    /** Added on `issues.opened` when the issue has no `statusPrefix` label. */
+    triageLabel: string
+    /** Prefixes copied from linked issues onto a pull request. */
+    copyPrefixes: string[]
+    maxLinkedIssues: number
+    titleRules: TriageTitleRule[]
+    /** Legacy label name → type label, used when no title prefix matched. */
+    legacyLabels: Record<string, string>
   }
 }
 

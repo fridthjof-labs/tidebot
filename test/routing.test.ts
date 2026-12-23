@@ -210,6 +210,44 @@ describe('event routing', () => {
     expect(getInstallationOctokit).not.toHaveBeenCalled()
   })
 
+  it('handles an issues.opened event for an installed repository', async () => {
+    const { webhooks, getInstallationOctokit } = harness()
+
+    await webhooks.receive({
+      id: '8',
+      name: 'issues',
+      payload: {
+        action: 'opened',
+        installation: { id: 42 },
+        repository: REPOSITORY,
+        issue: {
+          number: 3,
+          title: 'plain title',
+          labels: [],
+        },
+      } as never,
+    })
+
+    expect(getInstallationOctokit).toHaveBeenCalledWith(42)
+  })
+
+  it('ignores an issues action that cannot change triage labels', async () => {
+    const { webhooks, getInstallationOctokit } = harness()
+
+    await webhooks.receive({
+      id: '9',
+      name: 'issues',
+      payload: {
+        action: 'labeled',
+        installation: { id: 42 },
+        repository: REPOSITORY,
+        issue: { number: 3, title: 'plain title', labels: [] },
+      } as never,
+    })
+
+    expect(getInstallationOctokit).not.toHaveBeenCalled()
+  })
+
   it('ignores a review that was not submitted', async () => {
     const { webhooks, getInstallationOctokit } = harness()
 

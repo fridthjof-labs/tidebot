@@ -24,6 +24,7 @@ export const APP_PERMISSIONS = {
 // `status` is deliberately absent: it duplicates check_suite and can exhaust
 // the installation rate limit on a busy repository.
 export const APP_EVENTS = [
+  'issues',
   'issue_comment',
   'pull_request',
   'pull_request_review',

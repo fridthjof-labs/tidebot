@@ -15,6 +15,7 @@ plugins:
   plan: false
   pipeline: false
   intake: true
+  triage: false
 
 # Which checks must pass before Tidebot merges. Leave empty and the merge gate
 # is labels only — set the names exactly as they appear in the Checks tab.

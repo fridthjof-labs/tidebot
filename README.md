@@ -75,9 +75,9 @@ On a pull request, collaborators can use `/lgtm`, `/approve`, `/hold`,
 commands appear only when configured. A merge needs the required labels, green
 checks, and GitHub to report it mergeable.
 
-Tidebot also provides size and area labels, declarative auto-approval,
-Dependabot handling, stale pull-request sweeps, and one pipeline-status
-comment per pull request.
+Tidebot also provides size and area labels, optional title and linked-issue
+triage labels, declarative auto-approval, Dependabot handling, stale
+pull-request sweeps, and one pipeline-status comment per pull request.
 
 ## A real pull request
 

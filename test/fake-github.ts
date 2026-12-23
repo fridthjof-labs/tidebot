@@ -33,6 +33,14 @@ export type FakeRepositoryLabel = {
   description: string | null
 }
 
+export type FakeIssue = {
+  number: number
+  title?: string | null
+  body?: string | null
+  labels?: string[]
+  pull_request?: boolean
+}
+
 export type FakePullRequest = {
   number: number
   node_id?: string
@@ -70,6 +78,7 @@ export type FakeGitHubState = {
     previous_filename?: string
   }> | null
   pulls: FakePullRequest[]
+  issues: FakeIssue[]
   /** Labels that exist in the repository itself. */
   repositoryLabels: FakeRepositoryLabel[]
   /** Repository contents by path: a string is a file, an array a directory. */
@@ -96,6 +105,7 @@ export function state(
     changedPaths: [],
     changedFiles: null,
     pulls: [],
+    issues: [],
     repositoryLabels: [],
     contents: {},
     compare: {},
@@ -293,6 +303,33 @@ export function fakeGitHub(initial: Partial<FakeGitHubState> = {}) {
       return ok({})
     }
 
+    if (rest[0] === 'issues' && rest.length === 2 && method === 'GET') {
+      const number = Number(rest[1])
+      const pull = db.pulls.find((entry) => entry.number === number)
+      if (pull) {
+        return ok({
+          number,
+          title: pull.title ?? 'A change',
+          body: pull.body ?? '',
+          labels: labelsOf(number).map((name) => ({ name })),
+          pull_request: { url: `https://github.test/pulls/${number}` },
+        })
+      }
+      const issue = db.issues.find((entry) => entry.number === number)
+      if (!issue && !(number in db.labels)) {
+        return fail(404, 'Not Found')
+      }
+      return ok({
+        number,
+        title: issue?.title ?? 'An issue',
+        body: issue?.body ?? '',
+        labels: labelsOf(number).map((name) => ({ name })),
+        ...(issue?.pull_request
+          ? { pull_request: { url: `https://github.test/pulls/${number}` } }
+          : {}),
+      })
+    }
+
     if (rest[0] === 'issues' && rest.length === 1) {
       if (method === 'POST') {
         spy.createIssue(body)
@@ -419,6 +456,12 @@ export function fakeGitHub(initial: Partial<FakeGitHubState> = {}) {
     }
 
     return fail(404, `No fake route for ${method} /${tail}`)
+  }
+
+  for (const issue of db.issues) {
+    if (issue.labels && !(issue.number in db.labels)) {
+      db.labels[issue.number] = [...issue.labels]
+    }
   }
 
   const octokit = new Octokit({
