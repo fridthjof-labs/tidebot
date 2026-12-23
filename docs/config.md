@@ -44,6 +44,7 @@ plugins:
   autoApprove: false
   plan: false
   pipeline: false
+  triage: false
 
 tide:
   mergeMethod: squash
@@ -328,6 +329,67 @@ The comment lookup only runs once a pull request is already a candidate by
 branch age, so the common path costs no extra API call.
 
 Closing needs a scheduled sweep — see [install.md](install.md#stale-sweeps).
+
+## `triage`
+
+Off by default. When enabled, Tidebot labels issues and pull requests from
+the title and copies glance labels from linked issues. Labels are only ever
+added; nothing is removed. Size and area labels stay with their own plugins.
+
+```yaml
+plugins:
+  triage: true
+
+triage:
+  titleLabeling: true
+  linkedIssues: true
+  typePrefix: type/
+  statusPrefix: status/
+  triageLabel: status/triage
+  copyPrefixes: [lane/]
+  maxLinkedIssues: 5
+```
+
+`titleLabeling` runs on `issues` opened/edited and `pull_request`
+opened/edited/reopened. An `edited` event whose title did not change is
+skipped. If the item has no label under `typePrefix` yet, Tidebot infers one
+from a conventional-commit title prefix (case-insensitive):
+
+| Prefixes | Label |
+| --- | --- |
+| `feat:`, `feat(`, `feat!`, `feature:`, `feature(`, `design:`, `design(` | `type/feature` |
+| `fix:`, `fix(`, `fix!`, `bug:`, `bug(`, `hotfix:`, `hotfix(` | `type/bug` |
+| `docs:`, `docs(`, `doc:` | `type/docs` |
+| `ci:`, `ci(`, `build:`, `build(` | `type/ci` |
+| `refactor:`, `refactor(`, `refactor!`, `perf:`, `perf(` | `type/refactor` |
+| `chore:`, `chore(`, `test:`, `test(`, `deps:`, `deps(`, `release:`, `release(` | `type/chore` |
+
+If no prefix matched, legacy labels fill in: `bug` → `type/bug`,
+`enhancement` → `type/feature`, `documentation` → `type/docs`,
+`dependencies` → `type/chore`. On `issues.opened`, an issue with no label
+under `statusPrefix` also gets `triageLabel`.
+
+`titleRules` and `legacyLabels` override the tables above when set. Quote
+prefixes that end in `:`, or YAML will read them as mapping keys. Arrays
+replace; a repository that writes its own `titleRules` gets exactly that list.
+
+`linkedIssues` runs on `pull_request` opened/edited/reopened. An `edited`
+event whose body did not change is skipped. Tidebot reads issue numbers from
+the body with
+`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s*:?\s+#(\d+)\b`,
+deduplicates them, and fetches at most `maxLinkedIssues` items in the same
+repository. Pull requests among those links are ignored. Every label under
+`copyPrefixes` is copied onto the pull request. If the pull request still has
+no `typePrefix` label after title labeling, the first `typePrefix` label from
+the linked issues is copied too.
+
+Title labeling runs before linked-issue copy on the same event, so a pull
+request opened with both a conventional title and a linked issue keeps the
+title's type.
+
+The hosted App must subscribe to the `issues` event. Existing installations
+need that event added; `tidebot doctor` reports it when missing. The Actions
+workflow template listens for `issues` and for `pull_request.edited`.
 
 ## `intake`
 

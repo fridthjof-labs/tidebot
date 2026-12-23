@@ -34,6 +34,7 @@ const SECTION_KEYS = {
   dependabot: Object.keys(DEFAULT_CONFIG.dependabot),
   autoApprove: ['rules'],
   intake: Object.keys(DEFAULT_CONFIG.intake),
+  triage: Object.keys(DEFAULT_CONFIG.triage),
 } satisfies Record<keyof BotConfig, string[]>
 
 const AREA_RULE_KEYS = ['prefix', 'label']
@@ -55,6 +56,7 @@ const AUTO_APPROVE_RULE_KEYS = [
   'blockedLabels',
   'maxChangedLines',
 ]
+const TRIAGE_TITLE_RULE_KEYS = ['prefixes', 'label']
 
 /**
  * A config layer is written by whoever can land a commit on a default branch,
@@ -65,6 +67,7 @@ const MAX_CONFIG_BYTES = 128 * 1024
 const MAX_RULES = 200
 const MAX_LIST_ENTRIES = 200
 const MAX_SUMMARY_PATTERN_LENGTH = 200
+const MAX_LINKED_ISSUES = 20
 const MERGE_METHODS = new Set(['merge', 'squash', 'rebase'])
 const UPDATE_BRANCH_METHODS = new Set(['merge', 'rebase', 'signed-rebase'])
 
@@ -160,6 +163,15 @@ export function parsePartialConfig(raw: string): PartialBotConfig {
       )
     }
   }
+  if (Array.isArray(config.triage?.titleRules)) {
+    for (const [index, rule] of config.triage.titleRules.entries()) {
+      assertKnownKeys(
+        rule,
+        `triage.titleRules[${index}]`,
+        TRIAGE_TITLE_RULE_KEYS,
+      )
+    }
+  }
 
   if (config.tide?.mergeMethod !== undefined) {
     assert(
@@ -236,6 +248,77 @@ export function parsePartialConfig(raw: string): PartialBotConfig {
     assert(
       Array.isArray(policy?.matchLabels) && policy.matchLabels.length > 0,
       'each tide.policies entry needs a non-empty matchLabels list',
+    )
+  }
+
+  if (config.triage?.maxLinkedIssues !== undefined) {
+    assert(
+      Number.isInteger(config.triage.maxLinkedIssues) &&
+        config.triage.maxLinkedIssues >= 1 &&
+        config.triage.maxLinkedIssues <= MAX_LINKED_ISSUES,
+      `triage.maxLinkedIssues must be an integer from 1 to ${MAX_LINKED_ISSUES}`,
+    )
+  }
+
+  assert(
+    (config.triage?.titleRules?.length ?? 0) <= MAX_RULES,
+    `triage.titleRules has more than ${MAX_RULES} entries`,
+  )
+  for (const rule of config.triage?.titleRules ?? []) {
+    assert(
+      Array.isArray(rule?.prefixes) &&
+        rule.prefixes.length > 0 &&
+        rule.prefixes.every(
+          (prefix) => typeof prefix === 'string' && prefix.length > 0,
+        ) &&
+        typeof rule?.label === 'string' &&
+        rule.label.length > 0,
+      'each triage.titleRules entry needs a non-empty prefixes list and label',
+    )
+    assert(
+      (rule.prefixes?.length ?? 0) <= MAX_LIST_ENTRIES,
+      `a triage.titleRules entry lists more than ${MAX_LIST_ENTRIES} prefixes`,
+    )
+  }
+
+  if (config.triage?.legacyLabels !== undefined) {
+    assert(
+      isRecord(config.triage.legacyLabels),
+      'triage.legacyLabels must be a mapping',
+    )
+    for (const [from, to] of Object.entries(config.triage.legacyLabels)) {
+      assert(
+        from.length > 0 && typeof to === 'string' && to.length > 0,
+        'each triage.legacyLabels entry needs a source label and a type label',
+      )
+    }
+  }
+
+  if (config.triage?.copyPrefixes !== undefined) {
+    assert(
+      Array.isArray(config.triage.copyPrefixes),
+      'triage.copyPrefixes must be a list',
+    )
+  }
+
+  for (const prefix of [
+    config.triage?.typePrefix,
+    config.triage?.statusPrefix,
+    ...(config.triage?.copyPrefixes ?? []),
+  ]) {
+    if (prefix !== undefined) {
+      assert(
+        typeof prefix === 'string' && prefix.length > 0,
+        'triage label prefixes must be non-empty strings',
+      )
+    }
+  }
+
+  if (config.triage?.triageLabel !== undefined) {
+    assert(
+      typeof config.triage.triageLabel === 'string' &&
+        config.triage.triageLabel.length > 0,
+      'triage.triageLabel must be a non-empty string',
     )
   }
 

@@ -34,12 +34,15 @@ import { handlePlanWorkflowRun } from './plugins/plan.js'
 import { applySizeLabel } from './plugins/size-labeler.js'
 import { applyStaleRules } from './plugins/stale.js'
 import { maybeAutoMerge } from './plugins/tide.js'
+import { applyIssueTriage, applyPullRequestTriage } from './plugins/triage.js'
 import type {
   CheckRun,
   CommentContext,
+  IssueSnapshot,
   PullRequest,
   RepoRef,
   Status,
+  TriageEvent,
 } from './types.js'
 
 export type ContextOptions = {
@@ -144,10 +147,10 @@ function hasMergeIntent(pr: PullRequest, requiredLabels: string[]): boolean {
 }
 
 /** The originating pull request event, when there was one. */
-export type PullRequestEvent = PushEvent & {
-  action?: string
-  deliveryId?: string
-}
+export type PullRequestEvent = PushEvent &
+  TriageEvent & {
+    deliveryId?: string
+  }
 
 /** A copy without those labels. The caller's pull request is not modified. */
 function withoutLabels(pr: PullRequest, removed: string[]): PullRequest {
@@ -192,6 +195,7 @@ export async function handlePullRequest(
         )
       : fetched
 
+  await applyPullRequestTriage(ctx, pullNumber, pull, event)
   await applySizeLabel(ctx, pullNumber, pull)
   await applyAreaLabels(ctx, pullNumber)
   await applyStaleRules(ctx, pullNumber, pull)
@@ -285,6 +289,31 @@ export async function handleIssueComment(
   if (await handleIssueCommentCommand(ctx, comment)) {
     await handlePullRequest(ctx, comment.issueNumber)
   }
+}
+
+/**
+ * Plain-issue labeling. Pull-request handling stays on `handlePullRequest`;
+ * an issues payload that is actually a pull request is ignored here so the
+ * two paths cannot both write the same labels.
+ */
+export async function handleIssue(
+  ctx: BotContext,
+  issue: IssueSnapshot,
+  event?: TriageEvent,
+): Promise<void> {
+  if (issue.isPullRequest) {
+    return
+  }
+  if (ctx.configProblems.length > 0) {
+    if (ctx.config.plugins.triage) {
+      await reportConfigProblems(ctx, issue.number)
+    }
+    return
+  }
+  if (!ctx.config.plugins.triage) {
+    return
+  }
+  await applyIssueTriage(ctx, issue, event)
 }
 
 export async function handleIssueIntakeComment(

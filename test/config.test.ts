@@ -21,6 +21,7 @@ describe('config defaults', () => {
     expect(DEFAULT_CONFIG.plugins.dependabot).toBe(false)
     expect(DEFAULT_CONFIG.plugins.autoApprove).toBe(false)
     expect(DEFAULT_CONFIG.plugins.plan).toBe(false)
+    expect(DEFAULT_CONFIG.plugins.triage).toBe(false)
   })
 })
 

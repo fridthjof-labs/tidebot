@@ -4,6 +4,7 @@ import {
   buildContext,
   handleCheckEvent,
   handleDefaultBranchPush,
+  handleIssue,
   handleIssueComment,
   handleIssueIntakeComment,
   handlePullRequest,
@@ -13,7 +14,11 @@ import type { BotContext } from '../core/context.js'
 import { createBotClients, credentialsFromEnv } from '../core/github.js'
 import type { BotIdentity } from '../core/identity.js'
 import type { CommentContext, RepoRef } from '../core/types.js'
-import { parseRepositoryFullName, toPullRequest } from '../core/webhooks.js'
+import {
+  parseRepositoryFullName,
+  toIssue,
+  toPullRequest,
+} from '../core/webhooks.js'
 
 /**
  * The zero-infrastructure runtime: one workflow in the target repository runs
@@ -98,6 +103,12 @@ type PullRequestPayload = EventPayload & {
   /** Present on `synchronize`: the head before and after the push. */
   before?: string
   after?: string
+  changes?: object
+}
+
+type IssuesPayload = EventPayload & {
+  issue: Parameters<typeof toIssue>[0]
+  changes?: object
 }
 
 type ReviewPayload = EventPayload & {
@@ -152,8 +163,21 @@ async function dispatch(
           action: event.action,
           before: event.before ?? null,
           after: event.after ?? null,
+          changes: event.changes,
         },
       )
+      return
+    }
+
+    case 'issues': {
+      if (payload.action !== 'opened' && payload.action !== 'edited') {
+        return
+      }
+      const event = payload as IssuesPayload
+      await handleIssue(ctx, toIssue(event.issue), {
+        action: event.action,
+        changes: event.changes,
+      })
       return
     }
 

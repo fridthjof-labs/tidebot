@@ -238,6 +238,7 @@ describe('appManifest', () => {
     expect(permissions.actions).toBe('write')
     expect(permissions.deployments).toBe('read')
     expect(manifest.default_events).not.toContain('status')
+    expect(manifest.default_events).toContain('issues')
     expect(manifest.default_events).toContain('issue_comment')
     expect(manifest.default_events).toContain('workflow_run')
   })

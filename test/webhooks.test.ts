@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { parseRepositoryFullName, toPullRequest } from '../src/core/webhooks.js'
+import {
+  parseRepositoryFullName,
+  toIssue,
+  toPullRequest,
+} from '../src/core/webhooks.js'
 
 describe('parseRepositoryFullName', () => {
   it('splits owner and repo', () => {
@@ -13,6 +17,25 @@ describe('parseRepositoryFullName', () => {
     expect(() => parseRepositoryFullName('widget')).toThrow(
       /Invalid repository/,
     )
+  })
+})
+
+describe('toIssue', () => {
+  it('marks a payload that is actually a pull request', () => {
+    expect(
+      toIssue({
+        number: 7,
+        title: 'feat: search',
+        labels: [{ name: 'bug' }],
+        pull_request: { url: 'https://example' },
+      }),
+    ).toEqual({
+      number: 7,
+      title: 'feat: search',
+      body: null,
+      labels: [{ name: 'bug' }],
+      isPullRequest: true,
+    })
   })
 })
 

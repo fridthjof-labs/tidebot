@@ -20,6 +20,7 @@ export const DEFAULT_CONFIG: BotConfig = {
     plan: false,
     pipeline: false,
     intake: true,
+    triage: false,
   },
   size: {
     thresholds: { xs: 10, s: 50, m: 200, l: 500 },
@@ -95,6 +96,72 @@ export const DEFAULT_CONFIG: BotConfig = {
     bugLabels: ['bug'],
     featureLabels: ['enhancement'],
   },
+  triage: {
+    titleLabeling: true,
+    linkedIssues: true,
+    typePrefix: 'type/',
+    statusPrefix: 'status/',
+    triageLabel: 'status/triage',
+    copyPrefixes: ['lane/'],
+    maxLinkedIssues: 5,
+    titleRules: [
+      {
+        prefixes: [
+          'feat:',
+          'feat(',
+          'feat!',
+          'feature:',
+          'feature(',
+          'design:',
+          'design(',
+        ],
+        label: 'type/feature',
+      },
+      {
+        prefixes: [
+          'fix:',
+          'fix(',
+          'fix!',
+          'bug:',
+          'bug(',
+          'hotfix:',
+          'hotfix(',
+        ],
+        label: 'type/bug',
+      },
+      {
+        prefixes: ['docs:', 'docs(', 'doc:'],
+        label: 'type/docs',
+      },
+      {
+        prefixes: ['ci:', 'ci(', 'build:', 'build('],
+        label: 'type/ci',
+      },
+      {
+        prefixes: ['refactor:', 'refactor(', 'refactor!', 'perf:', 'perf('],
+        label: 'type/refactor',
+      },
+      {
+        prefixes: [
+          'chore:',
+          'chore(',
+          'test:',
+          'test(',
+          'deps:',
+          'deps(',
+          'release:',
+          'release(',
+        ],
+        label: 'type/chore',
+      },
+    ],
+    legacyLabels: {
+      bug: 'type/bug',
+      enhancement: 'type/feature',
+      documentation: 'type/docs',
+      dependencies: 'type/chore',
+    },
+  },
 }
 
 /** Labels Tidebot needs to exist in a repository for its own rules to work. */
@@ -161,6 +228,24 @@ export function managedLabels(config: BotConfig): Array<{
             color: 'a2eeef',
             description: 'New capability or improvement',
           })),
+        ]
+      : []),
+    ...(config.plugins.triage
+      ? [...new Set(config.triage.titleRules.map((rule) => rule.label))].map(
+          (name) => ({
+            name,
+            color: '5319e7',
+            description: 'Issue or pull request type',
+          }),
+        )
+      : []),
+    ...(config.plugins.triage && config.triage.titleLabeling
+      ? [
+          {
+            name: config.triage.triageLabel,
+            color: 'fbca04',
+            description: 'Needs triage',
+          },
         ]
       : []),
   ]

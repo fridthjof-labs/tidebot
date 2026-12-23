@@ -98,8 +98,8 @@ the installation itself.
 | Actions: write | CI re-runs, `/plan` and `/deploy`, plan job logs |
 | Metadata: read | required by GitHub |
 
-Events: `issue_comment`, `pull_request`, `pull_request_review`, `push`,
-`check_suite`, `workflow_run`.
+Events: `issues`, `issue_comment`, `pull_request`, `pull_request_review`,
+`push`, `check_suite`, `workflow_run`.
 
 Not `status`. It duplicates `check_suite` and, on a busy repository, is enough
 on its own to exhaust the installation's hourly REST quota.

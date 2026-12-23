@@ -3,6 +3,7 @@ import {
   createContext,
   handleCheckEvent,
   handleDefaultBranchPush,
+  handleIssue,
   handleIssueComment,
   handleIssueIntakeComment,
   handlePullRequest,
@@ -10,7 +11,12 @@ import {
 } from './bot.js'
 import { invalidateConfigCache, touchesConfig } from './config/load.js'
 import type { BotClients } from './github.js'
-import type { CommentContext, PullRequest, RepoRef } from './types.js'
+import type {
+  CommentContext,
+  IssueSnapshot,
+  PullRequest,
+  RepoRef,
+} from './types.js'
 
 export type WebhookOptions = {
   /**
@@ -111,6 +117,24 @@ export function toPullRequest(payload: {
   }
 }
 
+export function toIssue(payload: {
+  number: number
+  title?: string | null
+  body?: string | null
+  labels?: Array<{ name?: string | null } | string>
+  pull_request?: unknown
+}): IssueSnapshot {
+  return {
+    number: payload.number,
+    title: payload.title ?? null,
+    body: payload.body ?? null,
+    labels: (payload.labels ?? []).map((label) =>
+      typeof label === 'string' ? { name: label } : { name: label.name },
+    ),
+    isPullRequest: payload.pull_request != null,
+  }
+}
+
 export function registerWebhookHandlers(
   clients: BotClients,
   options: WebhookOptions = {},
@@ -151,8 +175,31 @@ export function registerWebhookHandlers(
         deliveryId: id,
         before: 'before' in payload ? payload.before : null,
         after: 'after' in payload ? payload.after : null,
+        changes: 'changes' in payload ? payload.changes : undefined,
       },
     )
+  })
+
+  webhooks.on('issues', async ({ payload }) => {
+    const target = eventTarget(payload, options)
+    if (!target) {
+      return
+    }
+    if (payload.action !== 'opened' && payload.action !== 'edited') {
+      return
+    }
+    const ctx = await createContext(
+      clients,
+      target.installationId,
+      target.ref,
+      {
+        defaultBranch: target.defaultBranch,
+      },
+    )
+    await handleIssue(ctx, toIssue(payload.issue), {
+      action: payload.action,
+      changes: 'changes' in payload ? payload.changes : undefined,
+    })
   })
 
   webhooks.on('issue_comment', async ({ payload }) => {

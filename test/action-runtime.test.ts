@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const handlePullRequest = vi.fn()
+const handleIssue = vi.fn()
 const handleIssueComment = vi.fn()
 const handleIssueIntakeComment = vi.fn()
 const handleDefaultBranchPush = vi.fn()
@@ -30,6 +31,7 @@ vi.mock('../src/core/bot.js', async (importOriginal) => ({
     defaultBranch: input.defaultBranch ?? 'main',
   })),
   handlePullRequest,
+  handleIssue,
   handleIssueComment,
   handleIssueIntakeComment,
   handleDefaultBranchPush,
@@ -141,6 +143,27 @@ describe('action runtime', () => {
         head: expect.objectContaining({ sha: 'abc' }),
       }),
       expect.objectContaining({ action: 'synchronize', before: 'old' }),
+    )
+  })
+
+  it('routes an issues.opened event', async () => {
+    await runFromActionEnv({
+      GITHUB_TOKEN: 't',
+      GITHUB_EVENT_NAME: 'issues',
+      GITHUB_EVENT_PATH: await eventFile({
+        repository: REPOSITORY,
+        action: 'opened',
+        issue: {
+          number: 3,
+          title: 'plain title',
+          labels: [],
+        },
+      }),
+    })
+    expect(handleIssue).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ number: 3, title: 'plain title' }),
+      expect.objectContaining({ action: 'opened' }),
     )
   })
 

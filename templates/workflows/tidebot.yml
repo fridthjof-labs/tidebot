@@ -6,7 +6,10 @@ name: Tidebot
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
+    types:
+      [opened, edited, reopened, synchronize, ready_for_review, labeled, unlabeled]
+  issues:
+    types: [opened, edited]
   issue_comment:
     types: [created, edited]
   pull_request_review:
