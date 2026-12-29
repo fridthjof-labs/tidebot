@@ -17,6 +17,39 @@ function hasMergeIntent(pr: PullRequest, config: BotConfig['tide']): boolean {
   return config.requiredLabels.every((label) => hasLabel(pr, label))
 }
 
+function normalizeRepoPath(path: string): string {
+  return path.replace(/^\/+|\/+$/g, '')
+}
+
+/**
+ * True when two changed-path sets touch the same file or replace a file with a
+ * directory (or vice versa) along the same prefix.
+ */
+export function pathsOverlap(
+  left: readonly string[],
+  right: readonly string[],
+): boolean {
+  const normalizedLeft = left.map(normalizeRepoPath).filter(Boolean)
+  const normalizedRight = right.map(normalizeRepoPath).filter(Boolean)
+  const exactLeft = new Set(normalizedLeft)
+
+  for (const candidate of normalizedRight) {
+    if (exactLeft.has(candidate)) {
+      return true
+    }
+    for (const existing of normalizedLeft) {
+      if (
+        candidate.startsWith(`${existing}/`) ||
+        existing.startsWith(`${candidate}/`)
+      ) {
+        return true
+      }
+    }
+  }
+
+  return false
+}
+
 /**
  * When the base branch moves, bring already-approved PRs forward so their
  * checks re-run without a manual "Update branch" click. Only PRs that already

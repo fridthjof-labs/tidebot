@@ -83,11 +83,19 @@ export type FakeGitHubState = {
   repositoryLabels: FakeRepositoryLabel[]
   /** Repository contents by path: a string is a file, an array a directory. */
   contents: Record<string, string | Array<{ name: string }>>
-  /** Files a comparison reports, keyed by the head of the basehead pair. */
+  /** Files a comparison reports, keyed by basehead or by the head ref. */
   compare: Record<
     string,
-    Array<{ filename: string; status?: string; patch?: string; sha?: string }>
+    Array<{
+      filename: string
+      previous_filename?: string
+      status?: string
+      patch?: string
+      sha?: string
+    }>
   >
+  /** Optional scripted merge rejections consumed in order before succeeding. */
+  mergeOutcomes: Array<() => { status: number; message: string } | null>
   reviews: Array<{ id: number; user: { login: string }; state: string }>
   commitDate: string
   /** Set to make comment lookups fail the way a rate limit or outage does. */
@@ -109,6 +117,7 @@ export function state(
     repositoryLabels: [],
     contents: {},
     compare: {},
+    mergeOutcomes: [],
     reviews: [],
     commitDate: '2026-01-01T00:00:00Z',
     commentLookupError: null,
@@ -385,6 +394,11 @@ export function fakeGitHub(initial: Partial<FakeGitHubState> = {}) {
       }
       if (rest[2] === 'merge') {
         spy.merge({ pull_number: number, ...body })
+        const nextOutcome = db.mergeOutcomes.shift()
+        const rejection = nextOutcome ? nextOutcome() : null
+        if (rejection) {
+          return fail(rejection.status, rejection.message)
+        }
         return ok({ merged: true })
       }
       if (rest[2] === 'update-branch') {
@@ -422,9 +436,10 @@ export function fakeGitHub(initial: Partial<FakeGitHubState> = {}) {
       return ok(db.statuses)
     }
     if (rest[0] === 'compare') {
-      const head = decodeURIComponent(rest.slice(1).join('/')).split('...')[1]
-      spy.compare({ basehead: decodeURIComponent(rest.slice(1).join('/')) })
-      const files = db.compare[head ?? '']
+      const basehead = decodeURIComponent(rest.slice(1).join('/'))
+      const head = basehead.split('...')[1]
+      spy.compare({ basehead })
+      const files = db.compare[basehead] ?? db.compare[head ?? '']
       return files ? ok({ files }) : fail(404, 'Not Found')
     }
     if (rest[0] === 'contents') {
@@ -470,7 +485,10 @@ export function fakeGitHub(initial: Partial<FakeGitHubState> = {}) {
       fetch: async (input: string | URL | Request, init?: RequestInit) => {
         const url = new URL(String(input))
         const method = (init?.method ?? 'GET').toUpperCase()
-        const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
+        const body =
+          typeof init?.body === 'string' && init.body.length > 0
+            ? JSON.parse(init.body)
+            : {}
         requests.push({ method, path: url.pathname })
         return route(method, url, body)
       },
