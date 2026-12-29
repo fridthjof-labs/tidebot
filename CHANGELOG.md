@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/fridthjof-labs/tidebot/compare/v0.7.0...v0.7.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **tide:** retry 405 base-advance merge race after rechecking invariants ([#128](https://github.com/fridthjof-labs/tidebot/issues/128)) ([776f5f4](https://github.com/fridthjof-labs/tidebot/commit/776f5f4046960e5bafe54905f0afc883161048cc))
+
 ## [0.7.0](https://github.com/fridthjof-labs/tidebot/compare/v0.6.1...v0.7.0) (2026-12-27)
 
 
