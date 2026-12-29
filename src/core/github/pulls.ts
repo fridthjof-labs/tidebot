@@ -74,6 +74,50 @@ export async function getPullRequestChangedPaths(
 const COMPARE_FILE_LIMIT = 300
 
 /**
+ * Every path modified between `merge_base(base, head)` and `head`, or `null`
+ * when the comparison fails or hits GitHub's 300-file truncation ceiling.
+ *
+ * Calling this with `base = pr.head.sha` and `head = pr.base.ref` returns the
+ * paths modified on the base branch since the pull request branched from it.
+ */
+export async function getComparedChangedPaths(
+  octokit: Octokit,
+  { owner, repo }: RepoRef,
+  base: string,
+  head: string,
+): Promise<string[] | null> {
+  try {
+    const { data } = await octokit.rest.repos.compareCommitsWithBasehead({
+      owner,
+      repo,
+      basehead: `${base}...${head}`,
+    })
+
+    const files = data.files ?? []
+    if (files.length >= COMPARE_FILE_LIMIT) {
+      return null
+    }
+
+    const paths = new Set<string>()
+    for (const file of files) {
+      paths.add(file.filename)
+      if (file.status === 'renamed') {
+        if (!file.previous_filename) {
+          return null
+        }
+        paths.add(file.previous_filename)
+      } else if (file.previous_filename) {
+        paths.add(file.previous_filename)
+      }
+    }
+
+    return [...paths]
+  } catch {
+    return null
+  }
+}
+
+/**
  * A fingerprint of what a commit proposes against a base: the diff itself,
  * not the commit it lives on.
  *
